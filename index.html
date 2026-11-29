@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speaki the Spire</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+
+  <!-- 起動: 曲の読み込みが終わるまでは「読み込み中…」。
+       ブラウザは一度クリックされるまで音を鳴らせないので、終わったら1回押してもらう -->
+  <section id="screen-boot" class="screen active">
+    <p class="sub" id="boot-text">読み込み中…</p>
+  </section>
+
+  <!-- タイトル -->
+  <section id="screen-title" class="screen">
+    <h1>Speaki the Spire</h1>
+    <button class="btn" id="btn-start">はじめる</button>
+    <button class="btn" id="btn-continue">つづきから</button>
+    <div class="title-links">
+      <button class="btn btn-sub" data-open="howto">遊び方</button>
+      <button class="btn btn-sub" data-open="dex">カード図鑑</button>
+      <button class="btn btn-sub" data-open="settings">設定</button>
+      <button class="btn btn-sub" id="btn-credits">クレジット</button>
+    </div>
+    <img id="doujin-badge" src="art/doujin_logo.png" alt="同人作品 トリッカル・もちもちほっぺ大作戦">
+  </section>
+
+  <!-- クレジット -->
+  <section id="screen-credits" class="screen">
+    <h2>クレジット</h2>
+    <div class="credits-box">
+      <h3>原作</h3>
+      <p>本作は「トリッカル・もちもちほっぺ大作戦」の非公式の二次創作（ファンメイド）です。
+        Epid GAMES・Bilibili の公式の制作物ではなく、協賛・許諾・提携の関係はありません。
+        原作の著作権・商標は、それぞれの権利者に帰属します。</p>
+      <h3>制作</h3>
+      <p>偽スピキモドキ</p>
+      <h3>音楽・音声</h3>
+      <p>BGM（Day Life / City Night / Dimension Crash）と効果音・キャラクターの声は、
+        「トリッカル・もちもちほっぺ大作戦」のものです。権利は原作の権利者に帰属します。
+        打撃や盾などの短い効果音は、効果音ラボ（<a href="https://soundeffect-lab.info/" target="_blank" rel="noopener">https://soundeffect-lab.info/</a>）のものです。</p>
+      <h3>イラスト</h3>
+      <!-- 作者名は後で差し替える -->
+      <p>作者名は準備中です。</p>
+      <h3>アイコン</h3>
+      <p>game-icons.net（<a href="https://game-icons.net" target="_blank" rel="noopener">https://game-icons.net</a>）のアイコンを使っています（<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>）。遺物のアイコンは色を変えています。</p>
+      <ul>
+        <li>攻撃: Crossed swords（Lorc）</li>
+        <li>防御: Shield（sbed）</li>
+        <li>お守りベルト: Belt（lucasms）</li>
+        <li>ちくちく裁縫セット: Sewing string（Delapouite）</li>
+        <li>ふかふか枕: Pillow（Delapouite）</li>
+        <li>ぶたさん貯金箱: Piggy bank（Delapouite）</li>
+        <li>ちいさな虫めがね: Magnifying glass（Lorc）</li>
+        <li>おでかけカバン: Knapsack（Lorc）</li>
+        <li>ばんそうこう: Sticking plaster（Lorc）</li>
+      </ul>
+    </div>
+    <button class="btn" id="btn-credits-back">戻る</button>
+  </section>
+
+  <!-- マップ -->
+  <section id="screen-map" class="screen">
+    <div class="topbar"><span id="map-hp"></span><span id="map-deck"></span><span id="map-gold"></span><span class="relics" id="map-relics"></span></div>
+    <h2>進む道を選ぶ</h2>
+    <div id="map"></div>
+  </section>
+
+  <!-- 戦闘 -->
+  <section id="screen-battle" class="screen">
+    <div class="topbar"><span id="battle-floor"></span><span id="battle-gold"></span><span class="relics" id="battle-relics"></span></div>
+    <div id="player" class="unit">
+      <img id="player-img" src="art/player.png" alt="">
+      <div class="name" id="player-name">スピキ</div>
+      <div class="bar"><div class="fill"></div><span class="label"></span></div>
+      <div class="block"></div>
+      <div id="player-status"></div>
+    </div>
+    <div id="uni-shield"><img alt=""></div>
+    <div id="enemies"></div>
+    <div id="target-hint">狙う敵をクリック（右クリックで取り消し）</div>
+    <div id="energy"></div>
+    <div id="pile-draw" class="pile"></div>
+    <div id="pile-discard" class="pile"></div>
+    <div id="hand"></div>
+    <button class="btn" id="btn-end">ターン終了</button>
+  </section>
+
+  <!-- 報酬 -->
+  <section id="screen-reward" class="screen">
+    <h1>勝利！</h1>
+    <p id="reward-gold"></p>
+    <div id="reward-relic"></div>
+    <h2>カードを1枚選ぶ</h2>
+    <div id="reward-cards"></div>
+    <button class="btn" id="btn-skip">スキップ</button>
+  </section>
+
+  <!-- 宝箱 -->
+  <section id="screen-chest" class="screen">
+    <h2>宝箱</h2>
+    <div id="chest-relic"></div>
+    <p id="chest-text"></p>
+    <button class="btn" id="btn-chest">進む</button>
+  </section>
+
+  <!-- 休憩 -->
+  <section id="screen-rest" class="screen">
+    <h2>休憩</h2>
+    <p id="rest-text"></p>
+    <div id="rest-choices">
+      <button class="btn" id="btn-heal"></button>
+      <button class="btn" id="btn-upgrade">強化（カード1枚）</button>
+    </div>
+    <div id="rest-upgrade">
+      <div id="upgrade-cards"></div>
+      <button class="btn" id="btn-upgrade-back">戻る</button>
+    </div>
+    <button class="btn" id="btn-rest">進む</button>
+  </section>
+
+  <!-- ショップ -->
+  <section id="screen-shop" class="screen">
+    <h2>ショップ</h2>
+    <p id="shop-gold"></p>
+    <div id="shop-buy">
+      <div id="shop-cards"></div>
+      <div id="shop-relics"></div>
+      <div class="shop-buttons">
+        <button class="btn" id="btn-remove"></button>
+        <button class="btn" id="btn-shop-leave">出る</button>
+      </div>
+    </div>
+    <div id="shop-remove">
+      <p>削除するカードを選ぶ</p>
+      <div id="remove-cards"></div>
+      <button class="btn" id="btn-remove-back">戻る</button>
+    </div>
+  </section>
+
+  <!-- 結果 -->
+  <section id="screen-result" class="screen">
+    <h1 id="result-title"></h1>
+    <p id="result-sub"></p>
+    <div id="result-stats"></div>
+    <h3 id="result-deck-title"></h3>
+    <div id="result-deck"></div>
+    <button class="btn" id="btn-retry">タイトルへ</button>
+  </section>
+
+  <!-- 挑戦中の右上のボタン -->
+  <button class="btn btn-top" id="btn-deck">デッキ</button>
+  <button class="btn btn-top" id="btn-menu">メニュー</button>
+
+  <!-- ここから下は画面の上に重ねて出すもの（.overlay） -->
+
+  <!-- デッキ・山札・捨て札を見る -->
+  <div id="deck-view" class="overlay">
+    <h2 id="deck-view-title"></h2>
+    <div id="deck-view-cards" class="card-list"></div>
+    <button class="btn" data-close>閉じる</button>
+  </div>
+
+  <!-- メニュー（挑戦中） -->
+  <div id="menu" class="overlay">
+    <h2>メニュー</h2>
+    <div class="menu-buttons">
+      <button class="btn" data-open="settings">設定</button>
+      <button class="btn" data-open="dex">カード図鑑</button>
+      <button class="btn" data-open="howto">遊び方</button>
+      <button class="btn" id="btn-quit">タイトルに戻る</button>
+      <button class="btn" data-close>閉じる</button>
+    </div>
+  </div>
+
+  <!-- 設定 -->
+  <div id="settings" class="overlay">
+    <h2>設定</h2>
+    <div class="settings-box">
+      <label for="vol-bgm">BGM</label>
+      <input type="range" id="vol-bgm" min="0" max="100" step="5">
+      <span id="vol-bgm-text"></span>
+      <label for="vol-se">効果音・声</label>
+      <input type="range" id="vol-se" min="0" max="100" step="5">
+      <span id="vol-se-text"></span>
+      <label for="mute">音を消す</label>
+      <input type="checkbox" id="mute">
+      <span></span>
+    </div>
+    <button class="btn" data-close>閉じる</button>
+  </div>
+
+  <!-- カード図鑑 -->
+  <div id="dex" class="overlay">
+    <h2>カード図鑑</h2>
+    <div class="dex-tabs">
+      <button class="btn btn-sub" id="dex-normal">通常</button>
+      <button class="btn btn-sub" id="dex-up">強化</button>
+    </div>
+    <div id="dex-cards" class="card-list"></div>
+    <button class="btn" data-close>閉じる</button>
+  </div>
+
+  <!-- 遊び方 -->
+  <div id="howto" class="overlay">
+    <h2>遊び方</h2>
+    <div class="howto-box">
+      <h3>目的</h3>
+      <p>15階ぶんの戦闘やショップなどを進み、最後に待つボス「ジョアン」を倒すとクリア。HPが0になると終わり。</p>
+      <h3>マップ</h3>
+      <p>各階で進むマスを1つ選ぶ。</p>
+      <ul>
+        <li>戦闘: 敵を倒すとゴールドと、カード3枚から1枚をもらえる</li>
+        <li>エリート: 強い敵が1体。倒すと遺物ももらえる。避けてもよい</li>
+        <li>休憩: HPを回復するか、カードを1枚強化する（15階は必ず休憩）</li>
+        <li>ショップ: ゴールドでカードや遺物を買う・デッキからカードを削除する</li>
+        <li>宝箱: 遺物を1つもらえる（8階は必ず宝箱）</li>
+      </ul>
+      <h3>戦闘</h3>
+      <p>毎ターン、エネルギー3と手札5枚で始まる。カードの左上の数字がエネルギーの消費。
+        「ターン終了」を押すと敵が動く。ブロックは敵の攻撃を防ぎ、次の自分のターンの始めに消える。
+        敵の頭の上の予告（⚔ 攻撃、🛡 守り、💢 次のターンに大きな攻撃）を見て、攻めるか守るかを決める。</p>
+      <h3>カードの使い方</h3>
+      <p>アタックは敵の上までドラッグして離すと、その敵に当たる。狙いの要らないカードは上へ持っていって離す。
+        クリックして選んでから敵をクリックしてもよい（右クリックで取り消し）。
+        カードにマウスを乗せると、くわしい説明が出る。</p>
+      <h3>状態異常</h3>
+      <ul>
+        <li>攻撃力ダウン: 与えるダメージが0.75倍</li>
+        <li>防御ダウン: 受けるダメージが1.5倍</li>
+      </ul>
+      <p>敵に付けたものは、敵が1回動くたびに1減る。自分に付けられたものは、自分のターンが終わるたびに1減る。</p>
+      <h3>敵の特徴</h3>
+      <p>敵にマウスを乗せると、頭の上の予告（次の行動）の意味と、「かばう」「スキルで筋力+1」などの特徴の説明が出る。</p>
+      <h3>お着替え</h3>
+      <p>お着替えカードで Dr.スピキ・羊スピキ・ネピキ に着替えられる。服ごとに常時効果があり、
+        スピキアタックなどの着替え対応カードは、着ている服で効果が変わる。服は1つだけで、戦闘が終わるとスピキに戻る。</p>
+      <h3>遺物</h3>
+      <p>持っているだけで効く道具。スピキは初級遺物「かぼちゃ大好き」を最初から持っていて、ほかの遺物はエリートを倒す・宝箱を開ける・ショップで買うと手に入る。
+        画面上の遺物にマウスを乗せると効果が出る。</p>
+      <h3>セーブ</h3>
+      <p>マップの画面に戻るたびに自動で保存される。タイトルの「つづきから」で、最後に見たマップから再開できる。</p>
+    </div>
+    <button class="btn" data-close>閉じる</button>
+  </div>
+
+  <!-- カードや遺物の説明（マウスを乗せると出る。いちばん上に重ねる） -->
+  <div id="tip"></div>
+
+</div>
+<script src="game.js"></script>
+</body>
+</html>

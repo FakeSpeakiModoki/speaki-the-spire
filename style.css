@@ -1,0 +1,285 @@
+/* 画面は 1280x720 固定で作り、ウィンドウに合わせて拡大縮小する（game.js の fitStage） */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #111; overflow: hidden;
+  font-family: "Yu Gothic UI", "Hiragino Kaku Gothic ProN", sans-serif; color: #f4ecdf; user-select: none; }
+
+#stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px;
+  transform-origin: center; background: #1d1726; overflow: hidden; }
+
+.screen { position: absolute; inset: 0; display: none; flex-direction: column;
+  align-items: center; justify-content: center; gap: 24px; }
+.screen.active { display: flex; }
+
+h1 { font-size: 64px; margin: 0; text-shadow: 0 4px 0 #3a2a4a; }
+
+/* ---- タイトル ---- */
+#screen-title { background: url(art/title_bg.webp) center / cover; }
+/* survivors のロゴと同じ、黒い文字に白い縁取り */
+#screen-title h1 { font-size: 104px; font-weight: 900; color: #111; letter-spacing: 3px;
+  -webkit-text-stroke: 14px #fff; paint-order: stroke fill; text-shadow: 0 8px 14px rgba(0,0,0,.35); }
+#doujin-badge { position: absolute; right: 24px; bottom: 20px; width: 300px; }
+.btn-sub { font-size: 16px; padding: 6px 20px; background: rgba(40,28,52,.8); }
+
+/* ---- クレジット ---- */
+#screen-credits { background: linear-gradient(rgba(20,12,28,.8), rgba(20,12,28,.8)), url(art/title_bg.webp) center / cover; }
+.credits-box { width: 820px; padding: 16px 32px; border-radius: 12px; background: rgba(0,0,0,.45); font-size: 15px; line-height: 1.55; }
+.credits-box h3 { margin: 8px 0 0; font-size: 18px; color: #f4d58a; }
+.credits-box h3:first-child { margin-top: 0; }
+.credits-box p, .credits-box ul { margin: 0; }
+.credits-box ul { columns: 2; }  /* アイコンの一覧は2列に並べて、1画面に収める */
+.credits-box a { color: #9fd0ff; }
+h2 { font-size: 32px; margin: 0; }
+.sub { margin: 0; opacity: .8; }
+#screen-boot { cursor: pointer; font-size: 28px; }
+
+.btn { font: inherit; font-size: 22px; padding: 10px 28px; border: 3px solid #f4ecdf;
+  border-radius: 12px; background: #5a3f6e; color: #f4ecdf; cursor: pointer; }
+.btn:hover { background: #7a5790; }
+.btn:disabled { opacity: .4; cursor: default; }
+
+.topbar { position: absolute; top: 12px; left: 20px; right: 20px; display: flex; gap: 32px;
+  font-size: 20px; text-shadow: 0 2px 2px #000; }
+
+/* ---- マップ ---- */
+#map { display: flex; gap: 6px; }
+.floor { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.floor-no { opacity: .7; }
+/* マスが1つの階（ボス）も縦の真ん中に来るようにする */
+.floor-nodes { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.node { width: 70px; padding: 8px 0; font-size: 13px; line-height: 1.5; text-align: center; border: 3px solid #6d5a80;
+  border-radius: 10px; background: #2c2338; opacity: .45; }
+.node.selectable { opacity: 1; border-color: #f4d58a; cursor: pointer; }
+.node.selectable:hover { background: #4a3a5c; }
+.node.chosen { opacity: 1; background: #5a3f6e; }
+
+/* ---- 戦闘 ---- */
+#screen-battle { background: url(art/bg_battle.webp) center / cover; justify-content: flex-start; }
+
+.unit { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.unit img { display: block; filter: drop-shadow(0 8px 6px rgba(0,0,0,.6)); }
+.enemy .intent { position: relative; z-index: 1; white-space: nowrap; }
+#player { left: 190px; top: 210px; width: 200px; }  /* 状態を頭の上に出すぶん、上にずらしてある */
+#player img { height: 190px; }
+#enemies { position: absolute; right: 60px; top: 110px; width: 640px; height: 360px;
+  display: flex; justify-content: center; align-items: flex-end; gap: 20px; }
+#enemies .unit { position: relative; }
+.enemy img { height: 190px; }
+.enemy.boss img { height: 330px; }
+.enemy.small img { height: 95px; }  /* おくるみジョアン: 半分の大きさ */
+
+/* プレイヤーの状態は頭の上（下だと手札に隠れる）。増えたら上へ伸びる */
+#player-status { order: -1; width: 300px; align-content: flex-end; }
+/* ウニンセの盾。プレイヤーの前に出てくる */
+#uni-shield { position: absolute; left: 390px; top: 320px; display: none; }
+#uni-shield img { height: 110px; filter: drop-shadow(0 6px 4px rgba(0,0,0,.6)); }
+#uni-shield.show { display: block; animation: shieldIn .25s ease-out; }
+@keyframes shieldIn { from { transform: translateX(-80px) scale(.5); opacity: 0; } }
+/* 倒した敵はふっと消える */
+.enemy { transition: opacity .5s; }
+.enemy.dead { opacity: 0; pointer-events: none; }
+/* ドラッグ中に指の下にいる敵 */
+.enemy.drop-target img { filter: drop-shadow(0 0 18px #ff6a4a) drop-shadow(0 8px 6px rgba(0,0,0,.6)) !important; transform: scale(1.05); }
+/* 狙いを選んでいる間だけ光らせる */
+.targeting .enemy:not(.dead) { cursor: pointer; }
+.targeting .enemy:not(.dead) img { filter: drop-shadow(0 0 10px #f4d58a) drop-shadow(0 8px 6px rgba(0,0,0,.6)); }
+.targeting .enemy:not(.dead):hover img { filter: drop-shadow(0 0 16px #ff6a4a) drop-shadow(0 8px 6px rgba(0,0,0,.6)); }
+#target-hint { position: absolute; left: 50%; top: 60px; transform: translateX(-50%); font-size: 20px;
+  padding: 6px 16px; border-radius: 8px; background: rgba(0,0,0,.6); display: none; }
+.targeting #target-hint { display: block; }
+.card.selected { transform: translateY(-40px) scale(1.1); box-shadow: 0 0 0 4px #f4d58a, 0 4px 10px rgba(0,0,0,.6); z-index: 1; }
+.name { font-size: 18px; text-shadow: 0 2px 2px #000; }
+
+.bar { position: relative; width: 200px; height: 20px; background: #300; border: 2px solid #000; border-radius: 6px; overflow: hidden; }
+.bar .fill { height: 100%; background: #d23b3b; transition: width .25s; }
+.bar .label { position: absolute; inset: 0; text-align: center; font-size: 14px; line-height: 16px; text-shadow: 0 1px 1px #000; }
+.block { position: absolute; bottom: 0; left: -30px; width: 34px; height: 34px; border-radius: 50%;
+  background: #3a78c9; border: 2px solid #cfe3ff; text-align: center; line-height: 30px; font-weight: bold; }
+.block:empty { display: none; }
+
+/* 状態の表示。幅と高さを決めておき、増えても絵の位置がずれないようにする（敵は下へ伸びる） */
+.enemy .status, #player-status { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; flex-shrink: 0;
+  height: 24px; font-size: 18px; line-height: 24px; text-shadow: 0 2px 2px #000; }
+.enemy .status span, #player-status span { white-space: nowrap; }
+.enemy .status { width: 200px; color: #ffd2f0; align-content: flex-start; }
+.intent { font-size: 22px; padding: 4px 12px; border-radius: 8px; background: rgba(0,0,0,.6); }
+
+.hit { animation: hit .3s; }
+@keyframes hit { 0%,100% { transform: translateX(0); } 30% { transform: translateX(-10px); } 60% { transform: translateX(10px); } }
+#player.lunge { animation: lungeR .3s; }
+.enemy.lunge { animation: lungeL .3s; }
+@keyframes lungeR { 50% { transform: translateX(40px); } }
+@keyframes lungeL { 50% { transform: translateX(-40px); } }
+
+.float { position: absolute; font-size: 36px; font-weight: bold; pointer-events: none;
+  text-shadow: 0 2px 0 #000; animation: floatUp .8s forwards; }
+@keyframes floatUp { to { transform: translateY(-60px); opacity: 0; } }
+
+#energy { position: absolute; left: 40px; bottom: 150px; width: 84px; height: 84px; border-radius: 50%;
+  background: radial-gradient(#f7c65a, #b9702a); border: 3px solid #fff3cf; color: #3a1d00;
+  font-size: 30px; font-weight: bold; display: flex; align-items: center; justify-content: center; }
+.pile { position: absolute; bottom: 30px; font-size: 18px; padding: 8px 14px; border-radius: 8px; background: rgba(0,0,0,.6); }
+#pile-draw { left: 30px; }
+#pile-discard { right: 30px; }
+#btn-end { position: absolute; right: 40px; bottom: 150px; }
+
+#hand { position: absolute; left: 200px; right: 200px; bottom: 12px; height: 220px;
+  display: flex; justify-content: center; align-items: flex-end; gap: 8px; }
+
+/* ---- カード ---- */
+.card { position: relative; width: 140px; height: 205px; flex-shrink: 0; border-radius: 12px; padding: 22px 8px 8px;
+  background: #f4ecdf; color: #2a1f33; border: 4px solid #8b6aa8; box-shadow: 0 4px 10px rgba(0,0,0,.6);
+  display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; transition: transform .12s; }
+/* イラスト部分。背景は緑 */
+.card .art { width: 100%; height: 72px; flex-shrink: 0; border-radius: 6px; background: #5da653;
+  display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.card .art img { max-width: 90%; max-height: 90%; }
+.card.upgraded .title { color: #2e8b3a; }
+.card.attack { border-color: #c0504d; }
+.card.skill { border-color: #4d7ac0; }
+.card.power { border-color: #d0a531; }
+.card.status { border-color: #6b6b6b; background: #d9d4cf; }
+.card:hover { transform: translateY(-24px) scale(1.08); z-index: 1; }
+#hand .card { touch-action: none; }
+.card.dragging { opacity: .25; }
+.card.dragging:hover { transform: none; }
+.drag-ghost { position: absolute; z-index: 50; pointer-events: none; transition: none; transform: rotate(-4deg) scale(1.05); }
+.card.unplayable { filter: grayscale(.7) brightness(.7); cursor: default; }
+.card.unplayable:hover { transform: none; }
+.card .cost { position: absolute; top: -10px; left: -10px; width: 36px; height: 36px; border-radius: 50%;
+  background: #f0b64a; border: 3px solid #fff; font-weight: bold; font-size: 20px; text-align: center; line-height: 30px; }
+.card .title { font-weight: bold; font-size: 15px; white-space: nowrap; }
+.card .type { font-size: 11px; opacity: .6; }
+.card .desc { font-size: 12px; text-align: center; line-height: 1.35; }
+
+/* 勝利の画面は戦場の上に重ねる */
+#screen-reward { gap: 16px; background: linear-gradient(rgba(20,12,28,.72), rgba(20,12,28,.72)), url(art/bg_battle.webp) center / cover; }
+#screen-reward h1 { animation: winIn .5s ease-out; color: #f4d58a; }
+@keyframes winIn { from { transform: scale(1.6); opacity: 0; } }
+#reward-gold { margin: 0; font-size: 22px; }
+#reward-cards { display: flex; gap: 30px; }
+#reward-cards .card { width: 170px; height: 245px; }
+#reward-cards .card .art { height: 105px; }
+#reward-cards .card:hover, #upgrade-cards .card:hover { transform: translateY(-8px); }
+
+#rest-choices { display: flex; gap: 24px; }
+#rest-upgrade { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+#upgrade-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; max-width: 1150px; }
+
+/* ---- ショップ ---- */
+#screen-shop { gap: 14px; }
+#shop-gold { margin: 0; font-size: 22px; }
+#shop-buy, #shop-remove { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+#shop-remove p { margin: 0; }
+#shop-cards { display: flex; gap: 22px; }
+.shop-item { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.shop-item .price { font-size: 20px; }
+.shop-item.disabled .card { filter: grayscale(.7) brightness(.6); cursor: default; }
+.shop-buttons { display: flex; gap: 24px; }
+#remove-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; max-width: 1150px; }
+#shop-cards .card:hover, #remove-cards .card:hover { transform: translateY(-8px); }
+.shop-item.disabled .card:hover { transform: none; }
+.card .count { position: absolute; top: -10px; right: -10px; padding: 2px 8px; border-radius: 10px;
+  background: #5a3f6e; color: #f4ecdf; font-weight: bold; font-size: 15px; }
+
+/* ---- デッキを見る ---- */
+.btn-top { position: absolute; top: 8px; font-size: 16px; padding: 6px 16px; z-index: 20; }
+#btn-menu { right: 16px; }
+#btn-deck { right: 132px; }
+.pile { cursor: pointer; }
+.pile:hover { background: rgba(0,0,0,.85); }
+#deck-view { position: absolute; inset: 0; z-index: 80; display: none; flex-direction: column; align-items: center;
+  justify-content: center; gap: 20px; background: rgba(15,10,22,.88); }
+#deck-view.show { display: flex; }
+#deck-view h2 { margin: 0; }
+#deck-view-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; max-width: 1150px;
+  max-height: 520px; overflow-y: auto; padding: 16px 12px 4px; }
+#deck-view-cards .card { cursor: default; }
+#deck-view-cards .card:hover { transform: none; }
+
+/* ---- 結果 ---- */
+#screen-result { gap: 10px; background: linear-gradient(rgba(30,8,14,.82), rgba(30,8,14,.82)), url(art/bg_battle.webp) center / cover; }
+#screen-result.win { background: linear-gradient(rgba(20,12,28,.72), rgba(20,12,28,.72)), url(art/title_bg.webp) center / cover; }
+#screen-result h1 { animation: winIn .5s ease-out; }
+#screen-result.win h1 { color: #f4d58a; }
+#result-sub { margin: 0; font-size: 20px; }
+#result-stats { display: grid; grid-template-columns: auto auto auto auto auto auto; gap: 4px 14px; padding: 12px 20px;
+  border-radius: 10px; background: rgba(0,0,0,.45); font-size: 17px; }
+#result-stats .k { opacity: .7; text-align: right; }
+#result-stats .v { font-weight: bold; margin-right: 10px; }
+#result-deck-title { margin: 6px 0 0; }
+/* 最後のデッキは縮めて並べる */
+#result-deck { zoom: .62; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; max-width: 1850px;
+  max-height: 560px; overflow-y: auto; padding: 16px 12px 4px; }
+#result-deck .card { cursor: default; }
+#result-deck .card:hover { transform: none; }
+
+/* ---- お着替え ---- */
+/* 着替え: 縦の軸で2回転。途中の真横（450°）で絵が差し替わる（game.js の SPIN_SWAP_MS） */
+#player-img.spin { animation: spin .6s linear; }
+@keyframes spin {
+  from { transform: perspective(700px) rotateY(0deg); }
+  to   { transform: perspective(700px) rotateY(720deg); }
+}
+.card.long-name .title { font-size: 11px; letter-spacing: -.3px; }
+.card .forms-note { font-size: 11px; color: #8b6aa8; }
+#tip { position: absolute; z-index: 100; width: 300px; padding: 10px 12px; border-radius: 10px; display: none;
+  background: rgba(20,14,28,.95); border: 2px solid #8b6aa8; font-size: 14px; line-height: 1.5; pointer-events: none; }
+#tip.show { display: block; }
+#tip .tip-row { padding: 3px 6px; border-radius: 6px; }
+#tip .tip-row b { display: block; font-size: 12px; color: #f4d58a; }
+#tip .tip-row.now { background: rgba(244,213,138,.18); outline: 1px solid #f4d58a; }
+#tip .tip-note { margin-top: 6px; font-size: 12px; opacity: .8; }
+#tip .tip-head { margin: 0 0 4px; }
+
+/* ---- 読み込み中 ---- */
+#screen-boot:not(.ready) { cursor: progress; }
+
+/* ---- タイトルのボタン ---- */
+.title-links { display: flex; gap: 12px; }
+
+/* ---- 重ねて出す画面（メニュー・設定・図鑑・遊び方） ---- */
+.overlay { position: absolute; inset: 0; z-index: 80; display: none; flex-direction: column; align-items: center;
+  justify-content: center; gap: 18px; background: rgba(15,10,22,.9); }
+.overlay.show { display: flex; }
+.overlay h2 { margin: 0; }
+#settings, #dex, #howto { z-index: 90; }  /* メニューから開くので、メニューより上 */
+.menu-buttons { display: flex; flex-direction: column; gap: 12px; width: 460px; }
+.settings-box { display: grid; grid-template-columns: 130px 300px 48px; gap: 18px 14px; align-items: center; font-size: 18px;
+  padding: 22px 30px; border-radius: 12px; background: rgba(0,0,0,.45); }
+.settings-box input[type=range] { width: 100%; accent-color: #f4d58a; }
+.settings-box input[type=checkbox] { width: 22px; height: 22px; accent-color: #f4d58a; justify-self: start; }
+.dex-tabs { display: flex; gap: 10px; }
+.dex-tabs .btn.on { background: #8b6aa8; border-color: #f4d58a; }
+.card-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; max-width: 1150px;
+  max-height: 520px; overflow-y: auto; padding: 16px 12px 4px; }
+.card-list .card { cursor: default; }
+.card-list .card:hover { transform: none; }
+.howto-box { width: 920px; max-height: 540px; overflow-y: auto; padding: 14px 30px; border-radius: 12px;
+  background: rgba(0,0,0,.45); font-size: 16px; line-height: 1.7; }
+.howto-box h3 { margin: 12px 0 2px; font-size: 18px; color: #f4d58a; }
+.howto-box h3:first-child { margin-top: 0; }
+.howto-box p, .howto-box ul { margin: 0; }
+
+/* ---- 遺物 ---- */
+.relics { display: inline-flex; gap: 6px; align-items: center; }
+.relic-icon { width: 30px; height: 30px; filter: drop-shadow(0 2px 2px #000); }
+#reward-relic, #chest-relic { display: flex; gap: 14px; align-items: center; padding: 8px 18px; border-radius: 10px;
+  background: rgba(244,213,138,.15); border: 2px solid #f4d58a; }
+#reward-relic:empty, #chest-relic:empty { display: none; }
+#reward-relic img, #chest-relic img { width: 56px; height: 56px; }
+
+/* ---- エリート ---- */
+.enemy.elite img { height: 250px; }
+
+/* ---- ショップの遺物の棚 ---- */
+#shop-relics { display: flex; gap: 16px; }
+#shop-relics:empty { display: none; }
+.shop-relic { display: flex; align-items: center; gap: 12px; width: 360px; padding: 8px 14px; border-radius: 10px;
+  background: rgba(244,213,138,.12); border: 2px solid #f4d58a; cursor: pointer; }
+.shop-relic:hover { background: rgba(244,213,138,.25); }
+.shop-relic img { width: 48px; height: 48px; flex-shrink: 0; }
+.shop-relic .info { flex: 1; font-size: 14px; line-height: 1.4; }
+.shop-relic .info b { font-size: 16px; }
+.shop-relic .price { font-size: 18px; white-space: nowrap; }
+.shop-relic.disabled { opacity: .45; cursor: default; }
+.shop-relic.disabled:hover { background: rgba(244,213,138,.12); }
